@@ -64,6 +64,12 @@ b{font-weight:900}
 #soundHint.show{display:block}
 .saveRow{display:flex;gap:8px;width:min(100%,560px)}.saveRow .btn{flex:1;font-size:14px;min-height:44px;padding:8px}
 #saveMsg{font-size:12px;font-weight:700;opacity:.85;min-height:15px;text-align:center;width:min(100%,560px)}
+/* username */
+#namePill{margin-top:8px;padding:5px 12px;border-radius:16px;background:#ffffff10;border:1px solid #ffffff1c;font-weight:800;font-size:13px;letter-spacing:.02em}
+#namePill.unset{border-color:#ffd25a;color:#ffd25a;animation:pulse 2.4s infinite}
+.nameRow{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;width:100%;font-weight:800;font-size:15px}
+.nameRow input{width:100%;min-width:0;font:inherit;font-weight:800;color:#fff;background:#00000055;border:2px solid #ffffff22;border-radius:10px;padding:9px 12px;outline:none;user-select:text;-webkit-user-select:text}
+.nameRow input:focus{border-color:#ffd25a}
 /* settings */
 #settings .box{gap:12px}
 .setSec{font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:.6;align-self:flex-start;margin-top:2px}
@@ -264,6 +270,7 @@ b{font-weight:900}
   #menu>*{width:min(50vw,460px)!important}
   #menu .title{font-size:28px;text-align:right}
   #menu .sub{text-align:right;margin-top:2px;font-size:10px}
+  #namePill{align-self:flex-end;width:auto!important;margin-top:4px;padding:3px 10px;font-size:11px}
   #menu .spacer{min-height:4px;position:static}
   #dragHint{left:25%;bottom:calc(var(--sb) + 10px);position:fixed}
   #classInfo{padding:8px 12px;margin-bottom:6px}
@@ -335,6 +342,7 @@ b{font-weight:900}
 <div id="menu" class="screen">
   <div class="title">CRYPT ASCENDANT</div>
   <div class="sub">Survive the depths · Ascend</div>
+  <button id="namePill" aria-label="Change your name"></button>
   <div class="spacer" id="heroStage"><div id="dragHint">⟲ drag to rotate</div></div>
   <div id="classInfo" class="panel"></div>
   <div id="classGrid" role="radiogroup" aria-label="Hero class"></div>
@@ -379,6 +387,8 @@ b{font-weight:900}
 <div id="settings" class="screen dim">
   <div class="box panel">
     <h1>⚙️ Settings</h1>
+    <div class="setSec">Profile</div>
+    <label class="nameRow"><span>👤 Name</span><input id="nameInput" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your name"></label>
     <div class="setSec">Sound</div>
     <label class="sl"><span>🔊 Master</span><input type="range" id="volMaster" min="0" max="100" step="1"><b id="volMasterV"></b></label>
     <label class="sl"><span>🎵 Music</span><input type="range" id="volMusic" min="0" max="100" step="1"><b id="volMusicV"></b></label>
@@ -3266,7 +3276,7 @@ function buildMenu() {
     });
     fr.appendChild(b);
   });
-  $('menuGold').textContent = Save.d.gold;
+  $('menuGold').textContent = Save.d.gold; refreshNamePill();
   { const A = accountPower().rating; $('acctTxt').textContent = A > 1.05 ? `⚔ ${A.toFixed(1)}×` : ''; $('acctTxt').title = 'Account power: the crypt scales with your upgrades, gear and progress'; }
   { const F = FLOORS[G.menuFloor || 0], sub = F.endless ? (Save.d.endlessBest ? `Best ${fmtTime(Save.d.endlessBest)} · Depth ${Save.d.endlessDepth}` : 'Survive forever') : F.startLv ? `Starts at Lv ${F.startLv}` : 'Begin here';
     $('startBtn').innerHTML = `${F.endless ? 'Enter the Abyss' : 'Enter the Crypt'}<small>${F.name.replace('The ', '')} · ${sub}</small>`; }
@@ -3369,12 +3379,13 @@ addEventListener('pointermove', e => {
 const endJoy = e => { if (e.pointerId === joy.id) resetJoy(); };
 addEventListener('pointerup', endJoy); addEventListener('pointercancel', endJoy);
 addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return; // typing a name, not playing
   keys[e.code] = true;
   if (e.code === 'Space') { doDash(); e.preventDefault(); }
   if (e.code === 'KeyE' || e.code === 'KeyQ') castUlt();
   if (e.code === 'Escape' || e.code === 'KeyP') { if (G.state === 'playing') pauseGame(); else if (G.state === 'paused') resume(); }
 });
-addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keyup', e => { if (e.target && e.target.tagName === 'INPUT') return; keys[e.code] = false; });
 function getMoveInput() {
   let x = joy.x, z = joy.y; const m = Math.hypot(x, z);
   if (m < .14) { x = 0; z = 0; } else if (m > 1) { x /= m; z /= m; }
@@ -3525,12 +3536,20 @@ function soundCheck() {
   el.classList.toggle('show', !ok);
 }
 $('muteBtn').addEventListener('click', () => { Snd.init(); Snd.setMuted(!Snd.muted); buildMenu(); });
+// ---- Username: shown on the menu and above your hero in co-op ----
+const cleanName = n => String(n || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+const playerName = () => cleanName(Save.d.name) || 'Hero';
+function refreshNamePill() { const n = cleanName(Save.d.name), el = $('namePill'); el.textContent = n ? `👤 ${n}` : '👤 Set your name'; el.classList.toggle('unset', !n); }
+$('nameInput').addEventListener('input', e => { Save.d.name = cleanName(e.target.value); Save.save(); refreshNamePill(); });
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('namePill').addEventListener('click', () => { openSettings('menu'); setTimeout(() => $('nameInput').focus(), 50); });
 // ---- Settings screen (opened from the main menu or the pause menu) ----
 let settingsFrom = 'menu';
 const VOL_UI = [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx']];
 function syncSettingsUI() {
   for (const [id, k] of VOL_UI) { const el = $(id); el.value = Snd.vol[k]; el.style.setProperty('--p', Snd.vol[k] + '%'); $(id + 'V').textContent = Snd.vol[k] + '%'; }
   $('setMute').textContent = `Mute all: ${Snd.muted ? 'On' : 'Off'}`;
+  $('nameInput').value = cleanName(Save.d.name);
 }
 function openSettings(from) { settingsFrom = from; Snd.init(); syncSettingsUI(); showScreen('settings'); }
 for (const [id, k] of VOL_UI) $(id).addEventListener('input', e => {
