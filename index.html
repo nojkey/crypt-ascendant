@@ -62,6 +62,8 @@ b{font-weight:900}
 
 #soundHint{position:fixed;left:50%;top:calc(var(--st) + 8px);transform:translateX(-50%);z-index:60;display:none;padding:8px 14px;border-radius:20px;background:#2a1a3acc;border:1px solid #b48cff;font-weight:800;font-size:13px}
 #soundHint.show{display:block}
+.saveRow{display:flex;gap:8px;width:min(100%,560px)}.saveRow .btn{flex:1;font-size:14px;min-height:44px;padding:8px}
+#saveMsg{font-size:12px;font-weight:700;opacity:.85;min-height:15px;text-align:center;width:min(100%,560px)}
 /* ---------- main menu ----------
    Layout: title on top, an empty "hero stage" (the 3D camera frames the hero inside it, see updateCamera),
    then one compact info card + selector rows docked at the bottom so nothing covers the character. */
@@ -340,6 +342,8 @@ b{font-weight:900}
   <div id="armAcct" style="font-size:12px;font-weight:700;color:#ff9a5a;text-align:center;margin-top:-4px"></div>
   <div class="tabs"><button class="tab sel" id="tabUp">Upgrades</button><button class="tab" id="tabGear">🎒 Gear<i class="nb" id="gearBadge"></i></button></div>
   <div id="armList" class="scroll"></div>
+  <div class="saveRow"><button class="btn sec" id="saveExport">💾 Back up save</button><button class="btn sec" id="saveImport">📥 Restore save</button></div>
+  <div id="saveMsg"></div>
   <button class="btn sec" id="armBack" style="width:min(100%,560px)">Back</button>
 </div>
 
@@ -3436,6 +3440,28 @@ $('armoryBtn').addEventListener('click', openArmory);
 $('tabUp').addEventListener('click', () => { armTab = 'up'; Snd.play('ui'); buildArmory(); });
 $('tabGear').addEventListener('click', () => { armTab = 'gear'; Snd.play('ui'); buildArmory(); });
 $('armBack').addEventListener('click', () => { showMenu(); });
+// ---- Save backup / restore: a text code you can keep in Notes or send to yourself, and paste back on any device ----
+const saveMsg = t => { $('saveMsg').textContent = t; };
+$('saveExport').addEventListener('click', async () => {
+  const code = 'CA1:' + btoa(unescape(encodeURIComponent(JSON.stringify(Save.d))));
+  try { if (navigator.share) { await navigator.share({ title: 'Crypt Ascendant save', text: code }); saveMsg('✅ Save code shared. Keep it somewhere safe (Notes, Messages).'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(code); saveMsg('✅ Save code copied. Paste it into Notes to keep it safe.'); return; } catch (e) {}
+  prompt('Copy this save code and keep it somewhere safe:', code);
+});
+$('saveImport').addEventListener('click', () => {
+  const code = (prompt('Paste your save code (starts with CA1:)') || '').trim(); if (!code) return;
+  try {
+    if (!code.startsWith('CA1:')) throw 0;
+    const d = JSON.parse(decodeURIComponent(escape(atob(code.slice(4)))));
+    if (typeof d !== 'object' || !d || typeof d.gold !== 'number') throw 0;
+    if (!confirm(`Restore this save? (${d.gold} gold, ${d.wins || 0} wins, ${(d.gear || []).length} gear) It replaces the progress on this device.`)) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(d)); Save.load(); Save.save();
+    G.cls = Save.d.cls; G.menuFloor = Math.min(Save.d.floor || 0, (Save.d.unlocked || 1) - 1);
+    setHero(G.cls); buildArmory(); buildMenu(); saveMsg('✅ Save restored.'); Snd.play('chest');
+  } catch (e) { saveMsg('❌ That code didn\'t work. Check you pasted the whole thing.'); }
+});
+// ask the browser to keep the save permanently (not cleared when storage runs low)
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 $('musicBtn').addEventListener('click', () => { Snd.init(); Snd.setMusic(!Snd.musicOn); buildMenu(); });
 $('pMusicBtn').addEventListener('click', () => { Snd.setMusic(!Snd.musicOn); $('pMusicBtn').textContent = `Music: ${Snd.musicOn ? 'On' : 'Off'}`; });
 // Browsers only allow audio after a user gesture: start the score on the first touch anywhere
