@@ -64,6 +64,17 @@ b{font-weight:900}
 #soundHint.show{display:block}
 .saveRow{display:flex;gap:8px;width:min(100%,560px)}.saveRow .btn{flex:1;font-size:14px;min-height:44px;padding:8px}
 #saveMsg{font-size:12px;font-weight:700;opacity:.85;min-height:15px;text-align:center;width:min(100%,560px)}
+/* settings */
+#settings .box{gap:12px}
+.setSec{font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:.6;align-self:flex-start;margin-top:2px}
+.sl{display:grid;grid-template-columns:96px 1fr 44px;align-items:center;gap:10px;width:100%;font-weight:800;font-size:15px}
+.sl b{text-align:right;font-variant-numeric:tabular-nums;color:#ffd25a}
+.sl input{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;touch-action:none}
+.sl input::-webkit-slider-runnable-track{height:8px;border-radius:5px;background:linear-gradient(to right,#e09a2e var(--p,100%),#ffffff1c var(--p,100%))}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#ffe2a0;border:3px solid #b8701c;margin-top:-9px;box-shadow:0 2px 6px #000a}
+.sl input::-moz-range-track{height:8px;border-radius:5px;background:#ffffff1c}
+.sl input::-moz-range-progress{height:8px;border-radius:5px;background:#e09a2e}
+.sl input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#ffe2a0;border:3px solid #b8701c}
 /* ---------- main menu ----------
    Layout: title on top, an empty "hero stage" (the 3D camera frames the hero inside it, see updateCamera),
    then one compact info card + selector rows docked at the bottom so nothing covers the character. */
@@ -332,7 +343,7 @@ b{font-weight:900}
     <button class="btn sec" id="armoryBtn">🛡️ Armory</button>
     <button class="btn" id="startBtn">Enter the Crypt</button>
   </div>
-  <div class="metaRow"><span>🪙 <b id="menuGold">0</b></span><span id="acctTxt"></span><span id="bestTxt"></span><button class="iconBtn" id="musicBtn" aria-label="Music">🎵</button><button class="iconBtn" id="muteBtn" aria-label="Sound">🔊</button></div>
+  <div class="metaRow"><span>🪙 <b id="menuGold">0</b></span><span id="acctTxt"></span><span id="bestTxt"></span><button class="iconBtn" id="setBtn" aria-label="Settings">⚙️</button><button class="iconBtn" id="muteBtn" aria-label="Sound">🔊</button></div>
 </div>
 
 <!-- ===================== ARMORY ===================== -->
@@ -359,9 +370,21 @@ b{font-weight:900}
     <h1>Paused</h1>
     <div id="pauseStats" class="statgrid"></div>
     <button class="btn" id="resumeBtn">Resume</button>
-    <button class="btn sec" id="pMusicBtn">Music: On</button>
-    <button class="btn sec" id="pMuteBtn">Sound: On</button>
+    <button class="btn sec" id="pSetBtn">⚙️ Settings</button>
     <button class="btn sec" id="quitBtn">Abandon Run (keep gold)</button>
+  </div>
+</div>
+
+<!-- ===================== SETTINGS ===================== -->
+<div id="settings" class="screen dim">
+  <div class="box panel">
+    <h1>⚙️ Settings</h1>
+    <div class="setSec">Sound</div>
+    <label class="sl"><span>🔊 Master</span><input type="range" id="volMaster" min="0" max="100" step="1"><b id="volMasterV"></b></label>
+    <label class="sl"><span>🎵 Music</span><input type="range" id="volMusic" min="0" max="100" step="1"><b id="volMusicV"></b></label>
+    <label class="sl"><span>💥 Effects</span><input type="range" id="volSfx" min="0" max="100" step="1"><b id="volSfxV"></b></label>
+    <button class="btn sec" id="setMute">Mute all: Off</button>
+    <button class="btn" id="setBack">Done</button>
   </div>
 </div>
 
@@ -639,12 +662,16 @@ Save.load();
    ===================================================================== */
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const Snd = {
-  ctx: null, master: null, noise: null, last: {}, muted: Save.d.muted, musicOn: Save.d.musicOn !== false, rv: 0, voices: 0,
+  ctx: null, master: null, noise: null, last: {}, muted: Save.d.muted, rv: 0, voices: 0,
+  // volume sliders 0-100 (saved). 100 = the original mix. Squared curve so the slider feels even to the ear.
+  vol: Object.assign({ master: 100, music: Save.d.musicOn === false ? 0 : 100, sfx: 100 }, Save.d.vol || {}),
+  get musicOn() { return this.vol.music > 0; },
+  lv(k) { return Math.pow(this.vol[k] / 100, 2); },
   init() {
     if (this.ctx) { if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !document.hidden) this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     let c; try { c = new AC({ latencyHint: 'interactive' }); } catch (e) { c = new AC(); } this.ctx = c;
-    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : .55;
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : .55 * this.lv('master');
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .2;
     this.master.connect(comp); comp.connect(c.destination);
     this.tap = c.createAnalyser(); this.tap.fftSize = 1024; comp.connect(this.tap); // level meter (debug)
@@ -654,22 +681,30 @@ const Snd = {
     const rl = c.sampleRate * 2.8 | 0, ir = c.createBuffer(2, rl, c.sampleRate), fade = c.sampleRate * .015;
     for (let ch = 0; ch < 2; ch++) { const b = ir.getChannelData(ch); for (let i = 0; i < rl; i++) b[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.4) * Math.min(1, i / fade); }
     this.verb = c.createConvolver(); this.verb.buffer = ir; this.verb.connect(this.master);
-    const send = v => { const g = c.createGain(); g.gain.value = v; g.connect(this.verb); return g; };
+    this.sfxVerb = c.createGain(); this.sfxVerb.gain.value = this.lv('sfx'); this.sfxVerb.connect(this.verb); // effects reverb follows the Effects slider
+    const send = v => { const g = c.createGain(); g.gain.value = v; g.connect(this.sfxVerb); return g; };
     this.sendLo = send(.12); this.sendMid = send(.3); this.sendHi = send(.6);
     const curve = k => { const n = 1024, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; a[i] = Math.tanh(k * x) / Math.tanh(k); } return a; };
-    this.sfx = c.createGain(); this.sfx.connect(this.master);
+    this.sfx = c.createGain(); this.sfx.gain.value = this.lv('sfx'); this.sfx.connect(this.master);
     this.grit = c.createWaveShaper(); this.grit.curve = curve(4); this.grit.connect(this.sfx); this.grit.connect(this.sendHi);
     // music bus: voices -> mus -> muffle lowpass -> musOut -> master (+ big reverb send)
     this.mus = c.createGain(); this.musLP = c.createBiquadFilter(); this.musLP.type = 'lowpass'; this.musLP.frequency.value = 20000;
-    this.musOut = c.createGain(); this.musOut.gain.value = this.musicOn ? .5 : 0;
+    this.musOut = c.createGain(); this.musOut.gain.value = .5 * this.lv('music');
     this.mus.connect(this.musLP); this.musLP.connect(this.musOut); this.musOut.connect(this.master);
     const ms = c.createGain(); ms.gain.value = .5; this.musOut.connect(ms); ms.connect(this.verb);
     this.drumBus = c.createWaveShaper(); this.drumBus.curve = curve(2.2); this.drumBus.connect(this.mus);
     document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend(); else c.resume(); });
     Music.start();
   },
-  setMuted(m) { this.muted = m; Save.d.muted = m; Save.save(); if (this.master) this.master.gain.setTargetAtTime(m ? 0 : .55, this.ctx.currentTime, .05); },
-  setMusic(on) { this.musicOn = on; Save.d.musicOn = on; Save.save(); if (this.musOut) this.musOut.gain.setTargetAtTime(on ? .5 : 0, this.ctx.currentTime, .3); },
+  setMuted(m) { this.muted = m; Save.d.muted = m; Save.save(); this.applyVol(); },
+  setMusic(on) { this.setVol('music', on ? (this.vol.lastMusic || 100) : 0); },
+  setVol(k, v) { this.vol[k] = Math.max(0, Math.min(100, Math.round(v))); Save.d.vol = this.vol; Save.d.musicOn = this.vol.music > 0; Save.save(); this.applyVol(); },
+  applyVol() {
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : .55 * this.lv('master'), t, .05);
+    this.musOut.gain.setTargetAtTime(.5 * this.lv('music'), t, .08);
+    this.sfx.gain.setTargetAtTime(this.lv('sfx'), t, .05); this.sfxVerb.gain.setTargetAtTime(this.lv('sfx'), t, .05);
+  },
   route(g, o) {
     g.connect(o.out || this.sfx); const rv = o.rv ?? this.rv;
     if (rv && !o.out) g.connect(rv > .45 ? this.sendHi : rv > .2 ? this.sendMid : this.sendLo);
@@ -3202,7 +3237,7 @@ function updateIndicators() {
   });
 }
 function showScreen(id) {
-  for (const s of ['menu', 'armory', 'levelup', 'pause', 'over']) $(s).classList.toggle('show', s === id);
+  for (const s of ['menu', 'armory', 'levelup', 'pause', 'over', 'settings']) $(s).classList.toggle('show', s === id);
 }
 // ---- Main menu & class select ----
 function buildMenu() {
@@ -3237,7 +3272,7 @@ function buildMenu() {
     $('startBtn').innerHTML = `${F.endless ? 'Enter the Abyss' : 'Enter the Crypt'}<small>${F.name.replace('The ', '')} · ${sub}</small>`; }
   const nNew = Save.d.gear.filter(g => g.n).length; $('armoryBtn').innerHTML = `🛡️ Armory${nNew ? `<i class="nb">${nNew}</i>` : ''}`;
   $('bestTxt').textContent = Save.d.best ? `⏱ Best ${fmtTime(Save.d.best)}${Save.d.wins ? ` · 👑 ${Save.d.wins}` : ''}` : '';
-  $('muteBtn').textContent = Snd.muted ? '🔇' : '🔊'; $('musicBtn').style.opacity = Snd.musicOn ? 1 : .35;
+  $('muteBtn').textContent = Snd.muted ? '🔇' : '🔊';
 }
 function showToast(t) { $('bestTxt').textContent = t; }
 function showMenu() {
@@ -3301,7 +3336,6 @@ function pauseGame() {
   if (G.state !== 'playing') return;
   G.state = 'paused'; resetJoy();
   $('pauseStats').innerHTML = statCells();
-  $('pMuteBtn').textContent = `Sound: ${Snd.muted ? 'Off' : 'On'}`; $('pMusicBtn').textContent = `Music: ${Snd.musicOn ? 'On' : 'Off'}`;
   showScreen('pause');
 }
 function statCells() {
@@ -3462,8 +3496,6 @@ $('saveImport').addEventListener('click', () => {
 });
 // ask the browser to keep the save permanently (not cleared when storage runs low)
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-$('musicBtn').addEventListener('click', () => { Snd.init(); Snd.setMusic(!Snd.musicOn); buildMenu(); });
-$('pMusicBtn').addEventListener('click', () => { Snd.setMusic(!Snd.musicOn); $('pMusicBtn').textContent = `Music: ${Snd.musicOn ? 'On' : 'Off'}`; });
 // Browsers only allow audio after a user gesture: start the score on the first touch anywhere
 // ---- Mobile audio unlock (iOS Safari / in-app web views / Android) ----
 // iOS only lets audio start inside a "real" gesture (touchend / click, NOT touchstart/pointerdown), can leave the
@@ -3493,7 +3525,22 @@ function soundCheck() {
   el.classList.toggle('show', !ok);
 }
 $('muteBtn').addEventListener('click', () => { Snd.init(); Snd.setMuted(!Snd.muted); buildMenu(); });
-$('pMuteBtn').addEventListener('click', () => { Snd.setMuted(!Snd.muted); $('pMuteBtn').textContent = `Sound: ${Snd.muted ? 'Off' : 'On'}`; });
+// ---- Settings screen (opened from the main menu or the pause menu) ----
+let settingsFrom = 'menu';
+const VOL_UI = [['volMaster', 'master'], ['volMusic', 'music'], ['volSfx', 'sfx']];
+function syncSettingsUI() {
+  for (const [id, k] of VOL_UI) { const el = $(id); el.value = Snd.vol[k]; el.style.setProperty('--p', Snd.vol[k] + '%'); $(id + 'V').textContent = Snd.vol[k] + '%'; }
+  $('setMute').textContent = `Mute all: ${Snd.muted ? 'On' : 'Off'}`;
+}
+function openSettings(from) { settingsFrom = from; Snd.init(); syncSettingsUI(); showScreen('settings'); }
+for (const [id, k] of VOL_UI) $(id).addEventListener('input', e => {
+  Snd.init(); Snd.setVol(k, +e.target.value); syncSettingsUI();
+  if (k !== 'music' && !Snd.muted) Snd.play('ui'); // preview the level while dragging
+});
+$('setMute').addEventListener('click', () => { Snd.setMuted(!Snd.muted); syncSettingsUI(); });
+$('setBack').addEventListener('click', () => { if (settingsFrom === 'pause') showScreen('pause'); else showMenu(); });
+$('setBtn').addEventListener('click', () => openSettings('menu'));
+$('pSetBtn').addEventListener('click', () => openSettings('pause'));
 $('resumeBtn').addEventListener('click', resume);
 // Installed-app support: register the offline service worker when hosted on its own site (not inside a preview frame).
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) {
