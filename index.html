@@ -508,9 +508,9 @@ const CLASSES = {
   mage: { name: 'Mage', tiers: ['Arcanist', 'Archmage', 'Grand Sorcerer'], icon: '🔮', color: '#7a86ff', hex: 0x7a86ff,
     hp: 110, speed: 5.5, armor: 1, regen: .3, primary: 'Arcane Bolt', ult: 'Meteor Nova', ultIcon: '☄️',
     desc: 'Homing bolts that explode on impact. Calls down meteors.', bars: { hp: .5, spd: .6, pwr: 1, rng: .9 } },
-  paladin: { name: 'Paladin', tiers: ['Templar', 'Crusader', 'High Seraph'], icon: '🔨', color: '#f2c14e', hex: 0xf2c14e,
-    hp: 150, speed: 5.0, armor: 4, regen: 1.2, primary: 'Blessed Hammers', ult: 'Consecrated Ground', ultIcon: '✨',
-    desc: 'Hammers orbit and smash nearby foes. Heals through anything.', bars: { hp: .85, spd: .45, pwr: .6, rng: .4 } },
+  paladin: { name: 'Paladin', tiers: ['Templar', 'Crusader', 'High Seraph'], icon: '⛓️', color: '#f2c14e', hex: 0xf2c14e,
+    hp: 150, speed: 5.0, armor: 4, regen: 1.2, primary: 'Chained Flail', ult: 'Consecrated Ground', ultIcon: '✨',
+    desc: 'Whips a flanged mace on a chain through the horde. Heals through anything.', bars: { hp: .85, spd: .45, pwr: .6, rng: .4 } },
   berserker: { name: 'Berserker', tiers: ['Reaver', 'Bloodrager', 'Warbringer'], icon: '🪓', color: '#ff8a2a', hex: 0xff8a2a,
     hp: 160, speed: 5.4, armor: 2, regen: .2, primary: 'Twin Axes', ult: 'Blood Rage', ultIcon: '🩸',
     desc: 'Hurls axes that fly back to your hands. Hits harder the more you bleed.', bars: { hp: .85, spd: .6, pwr: .9, rng: .55 } },
@@ -529,7 +529,7 @@ const PRIMARY_TIERS = {
   warrior: [{ arc: 130, range: 3.3, dmg: 24, rate: .85 }, { arc: 185, range: 3.9, dmg: 33, rate: .75 }, { arc: 260, range: 4.6, dmg: 46, rate: .64 }],
   rogue:   [{ count: 1, pierce: 0, dmg: 11, rate: .36 }, { count: 2, pierce: 1, dmg: 13, rate: .31 }, { count: 3, pierce: 2, dmg: 16, rate: .26 }],
   mage:    [{ count: 1, radius: 1.8, dmg: 17, rate: .9 }, { count: 2, radius: 2.4, dmg: 21, rate: .8 }, { count: 3, radius: 3.1, dmg: 27, rate: .72 }],
-  paladin: [{ count: 2, radius: 2.5, dmg: 13, spin: 3.2 }, { count: 3, radius: 2.9, dmg: 16, spin: 3.6 }, { count: 5, radius: 3.3, dmg: 21, spin: 4.0 }],
+  paladin: [{ range: 3.7, sweep: 2.4, dur: .42, rate: .95, dmg: 30 }, { range: 4.3, sweep: 3.4, dur: .48, rate: .85, dmg: 38 }, { range: 5.0, sweep: 6.6, dur: .62, rate: .8, dmg: 48 }],
   berserker: [{ count: 1, range: 6.5, dmg: 30, rate: .35 }, { count: 2, range: 7.5, dmg: 38, rate: .3 }, { count: 3, range: 8.5, dmg: 50, rate: .26 }],
   ranger:  [{ count: 1, pierce: 2, dmg: 19, rate: .62 }, { count: 2, pierce: 3, dmg: 24, rate: .56 }, { count: 3, pierce: 5, dmg: 31, rate: .5 }],
   cryo:    [{ count: 3, spread: .2, dmg: 9, rate: .72, chill: 1.4 }, { count: 5, spread: .17, dmg: 11, rate: .64, chill: 1.7 }, { count: 7, spread: .15, dmg: 14, rate: .56, chill: 2 }],
@@ -1471,7 +1471,10 @@ function buildHero(cls) {
     H.halo = addMesh(body, To(.28, .035, 6, 24), glow(0xffe27a, .95), 0, 2.08, 0, H2);
     arms(plateD, plate, dark);
     cape([[Bx(.56, 1.0, .04), blue, 0, -.5, 0], [Bx(.58, .05, .05), gold, 0, -1.0, 0]]);
-    put(weapon, [[Cy(.04, .04, 1.05, 6), dark, 0, .25, 0], [Bx(.4, .26, .26), gold, 0, .8, 0], [Bx(.1, .28, .28), plate, 0, .8, 0], [Oc(.06), gold, 0, -.29, 0]]);
+    put(weapon, [[Cy(.045, .045, .6, 6), dark, 0, .08, 0], [Cy(.07, .07, .06, 8), gold, 0, .4, 0], [Oc(.06), gold, 0, -.24, 0], [To(.05, .016, 4, 8), 0x9aa0aa, 0, .47, 0]]);
+    const hang = new THREE.Group(); hang.position.y = .47; weapon.add(hang); H.flailHang = hang;
+    const chainLinks = []; for (let k = 0; k < 4; k++) chainLinks.push([LINK_GEO(), 0xb8bcc6, 0, -.1 - k * .13, 0, 0, k % 2 ? H2 : 0, 0]);
+    put(hang, [...chainLinks, ...maceHeadParts(0x9da2ad, gold).map(q => { const [g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] = q, k = 1.3; return [g, c, x * k, y * k - .8, z * k, rx, ry, rz, k, k, k]; })]);
     put(off, [[Cy(.34, .34, .08, 12), plate, -.08, 0, 0, 0, 0, H2], [To(.34, .03, 4, 16), gold, -.09, 0, 0, 0, H2], [Bx(.03, .5, .06), gold, -.13, 0, 0], [Bx(.03, .06, .5), gold, -.13, 0, 0], [Sp(.1, 6, 4), gold, -.14, 0, 0]]);
     const wingM = lam(0xffffff, 0xfff2c0, .5);
     for (const sd of [-1, 1]) {
@@ -1769,8 +1772,15 @@ const allyPool = (() => { // Necromancer's raised skeletons: enemy skeleton body
 })();
 const spitPool = new PoolMesh([[mergeParts([[Sp(.2, 6, 5), 0xc8ff80]]), VC_BASIC], [mergeParts([[Sp(.36, 6, 5), 0x3a9a10]]), VC_ADD]], 60);
 const orbPool = new PoolMesh([[mergeParts([[Ic(.3), 0xf0b0ff]]), VC_BASIC], [mergeParts([[Ic(.55), 0x7a20d0]]), VC_ADD]], 140);
-const hammerPool = new PoolMesh([[mergeParts([[Cy(.05, .05, .75, 5), 0x6a5a4a], [Bx(.44, .3, .3), 0xffd25a, 0, .36, 0], [Bx(.48, .08, .34), 0xfff0b0, 0, .36, 0]]), VC_BASIC],
-  [mergeParts([[Sp(.45, 6, 5), 0x806010, 0, .3, 0]]), VC_ADD]], 8);
+/** Flanged mace head: iron core, six radial flanges, gold caps and a spike. Centred on the origin. */
+function maceHeadParts(steel = 0xc9ccd4, gold = 0xe2b440) {
+  const p = [[Sp(.15, 8, 6), 0x6a6e78], [Cy(.08, .1, .07, 8), gold, 0, .19, 0], [Co(.05, .14, 6), steel, 0, .29, 0], [Cy(.1, .08, .07, 8), gold, 0, -.19, 0]];
+  for (let k = 0; k < 6; k++) { const a = k * TAU / 6; p.push([Bx(.2, .3, .045), steel, Math.cos(a) * .15, 0, Math.sin(a) * .15, 0, -a, 0]); }
+  return p;
+}
+const LINK_GEO = () => To(.075, .026, 4, 8);
+const flailPool = new PoolMesh([[mergeParts(maceHeadParts()), VC_LIT], [mergeParts([[Sp(.42, 6, 5), 0x806010]]), VC_ADD]], 8);
+const chainPool = new PoolMesh([[mergeParts([[LINK_GEO(), 0xd8dce4]]), VC_BASIC]], 128);
 const flamePool = new PoolMesh([[mergeParts([[Ic(.26), 0xffe070]]), VC_BASIC], [mergeParts([[Ic(.5), 0xff4a10]]), VC_ADD]], 8);
 const beamPool = new PoolMesh([[Bx(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })]], 90, false);
 const partPool = new PoolMesh([[Bx(.16, .16, .16), new THREE.MeshBasicMaterial()]], 420);
@@ -2377,19 +2387,45 @@ function primaryStats() {
   return { T, dmg, cd };
 }
 const _qp = [];
-function updatePrimary(dt) {
-  const { T, dmg, cd } = primaryStats();
-  if (P.cls === 'paladin') { // orbiting blessed hammers (continuous)
-    P.hamA += dt * T.spin;
-    for (let i = 0; i < T.count; i++) {
-      const a = P.hamA + i * TAU / T.count, hx = P.x + Math.cos(a) * T.radius, hz = P.z + Math.sin(a) * T.radius;
-      const h = hammerPool.spawn(); h.x = hx; h.y = 1; h.z = hz; h.ry = -a; h.rx = G.t * 9; h.s = 1 + (P.tier - 1) * .22;
-      queryEnemies(hx, hz, .55 * h.s, _qp);
-      for (const e of _qp) if (e.hamCd <= 0) { e.hamCd = .42; damageEnemy(e, T.dmg * dmg, { kx: Math.cos(a), kz: Math.sin(a), knock: 6, col: '#ffe27a' }); burst(hx, 1, hz, 0xffe27a, 3, 4, .6, 10, .25); Snd.play('hammer'); }
-      hitCrates(hx, hz, .6, T.dmg * dmg);
+/** Paladin: whips a flanged mace on a chain in a wide arc toward the nearest foe. It flies out, sweeps through
+ *  everything in its path (each enemy once per swing, with heavy knockback), then reels back. High Seraph spins it
+ *  a full circle. The mace and every chain link are pool meshes, so friends see it in co-op too. */
+function swingFlail(dt, T, dmg, cd) {
+  if (P.flT > 0) {
+    P.flT -= dt;
+    const k = 1 - Math.max(0, P.flT) / P.flDur, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // ease in-out
+    const a = P.flA0 + P.flDir * P.flSweep * e, reach = T.range * Math.min(1, k * 5, (1 - k) * 7 + .35);
+    const hx = P.x + Math.sin(a) * reach, hz = P.z + Math.cos(a) * reach, hy = .95 + Math.sin(k * Math.PI) * .25, sc = 1 + (P.tier - 1) * .2;
+    P.face = a; P.faceLock = .12; P.swing = .5; // turn with the swing, arm raised
+    const h = flailPool.spawn(); if (h) { h.x = hx; h.y = hy; h.z = hz; h.ry = a; h.rx = G.t * 14; h.s = sc * 1.55; }
+    const hx0 = P.x + Math.sin(a) * .35, hz0 = P.z + Math.cos(a) * .35, n = 4 + Math.round(reach / .17);
+    for (let i = 1; i < n; i++) {
+      const t = i / n, c = chainPool.spawn(); if (!c) break;
+      c.x = lerp(hx0, hx, t); c.z = lerp(hz0, hz, t); c.y = lerp(1.15, hy, t) - Math.sin(t * Math.PI) * .12; if (i % 2) { c.rx = H2; } else { c.ry = a + H2; } c.s = 1 + (P.tier - 1) * .1; // links alternate upright / flat so they interlock
     }
+    if (reach > 1.2) {
+      queryEnemies(hx, hz, .75 * sc + .2, _qp);
+      for (const en of _qp) if (en.hamCd <= 0) {
+        en.hamCd = P.flDur + .05; const dx = en.x - P.x, dz = en.z - P.z, d = Math.hypot(dx, dz) || 1;
+        damageEnemy(en, T.dmg * dmg, { kx: dx / d, kz: dz / d, knock: 11, stun: .25, col: '#ffe27a' });
+        burst(en.x, 1, en.z, 0xffe27a, 4, 5, .7, 10, .3); Snd.play('hammer');
+      }
+      hitCrates(hx, hz, .7, T.dmg * dmg);
+      if (P.tier >= 2 && Math.random() < .5) burst(hx, hy, hz, 0xffd25a, 1, 1, .6, 0, .25); // holy sparks trail
+    }
+    if (P.flT <= 0) P.atkT = T.rate * cd;
     return;
   }
+  P.atkT -= dt; if (P.atkT > 0) return;
+  const tgt = nearestEnemy(P.x, P.z, T.range + 1.5); if (!tgt) { P.atkT = .08; return; }
+  const ta = Math.atan2(tgt.x - P.x, tgt.z - P.z);
+  P.flDir = Math.random() < .5 ? 1 : -1; P.flSweep = T.sweep; P.flDur = T.dur; P.flT = T.dur;
+  P.flA0 = T.sweep >= TAU ? ta : ta - P.flDir * T.sweep / 2; // the arc is centred on the target
+  Snd.play('axe');
+}
+function updatePrimary(dt) {
+  const { T, dmg, cd } = primaryStats();
+  if (P.cls === 'paladin') { swingFlail(dt, T, dmg, cd); return; }
   P.atkT -= dt; if (P.atkT > 0) return;
   if (P.cls === 'warrior') {
     const tgt = nearestEnemy(P.x, P.z, T.range + 1.2); if (!tgt) { P.atkT = .08; return; }
@@ -3261,6 +3297,7 @@ function moveLocal(dt) {
   return moving;
 }
 /** Hero model animation (walk, attack swing, class poses, rage, hurt flash). */
+const _hq = new THREE.Quaternion();
 function animHero(dt, moving) {
   const H = hero;
   H.root.position.set(P.x, 0, P.z); H.root.rotation.y = P.face + (P.spinT > 0 ? (P.spinT -= dt, P.spinT * 30) : 0);
@@ -3275,6 +3312,11 @@ function animHero(dt, moving) {
   for (let i = 0; i < H.legs.length; i++) H.legs[i].rotation.x = (i ? -st : st) * .7;
   H.weapon.rotation.x = H.weaponRest - sw * 1.0;
   if (H.armR) { H.armR.rotation.x = -st * .35 - sw * .7; H.armL.rotation.x = st * .35; }
+  if (H.flailHang) {
+    H.flailHang.visible = !(P.swing > .3);
+    H.weapon.getWorldQuaternion(_hq).invert(); H.flailHang.quaternion.copy(_hq);
+    H.flailHang.rotateX(Math.sin(P.walk * .5) * (moving ? .35 : .08)); // sways as he walks
+  }
   if (P.cls === 'warrior') H.body.rotation.y = -sw * .7;
   else if (P.cls === 'rogue') H.armL.rotation.x = st * .35 - sw * 1.1;
   else if (P.cls === 'berserker') { H.armL.rotation.x = st * .35 - sw * .5; H.weapon.visible = P.axesOut < 1; H.off.visible = P.axesOut < 2; }
@@ -3622,7 +3664,7 @@ function enterFloor(fi) {
 function initRunPlayer(pl, cls) {
   usePl(pl);
   Object.assign(P, {
-    cls, hp: 1, level: 1, xp: 0, xpNext: xpFor(1), tier: 1, ult: 0, revived: false, atkT: .4, hamA: 0, orbA: 0, stormN: 0, pendingLevels: 0, treasure: false, revT: 0, dead: false,
+    cls, hp: 1, level: 1, xp: 0, xpNext: xpFor(1), tier: 1, ult: 0, revived: false, atkT: .4, hamA: 0, orbA: 0, flT: 0, stormN: 0, pendingLevels: 0, treasure: false, revT: 0, dead: false,
     skills: {}, passives: {}, skT: {}, faceLock: 0, swing: 0, walk: 0, buffs: { dmg: 0, speed: 0, cdr: 0, hp: 0, magnet: 0 }, healFull: false, invulnBlink: false,
   });
   computeStats(); P.hp = P.maxHp;
@@ -3795,7 +3837,7 @@ function update(dt) {
   for (let i = G.timers.length - 1; i >= 0; i--) { const t = G.timers[i]; t.t -= dt; if (t.t <= 0) { G.timers.splice(i, 1); usePl(t.pl && PL.includes(t.pl) ? t.pl : PL[0]); t.f(); useLocal(); if (G.state === 'over') return; } }
   enemies.length = 0; for (const t in EP) { const p = EP[t]; for (let i = 0; i < p.n; i++) enemies.push(p.items[i]); }
   buildGrid();
-  hammerPool.clear(); flamePool.clear(); // orbiting hammers / flame orbs: each hero re-adds its own
+  flailPool.clear(); chainPool.clear(); flamePool.clear(); // flail + chain / flame orbs: each hero re-adds its own
   for (const pl of PL) { usePl(pl); updatePlayer(dt); }
   useLocal();
   if (PL.length > 1) updateRevives(dt);
@@ -3905,7 +3947,7 @@ function frame(now) {
    ultimate / card picks, and draw what the host sends back 20x a second: every instanced mesh (binary) plus
    effect and sound events. Rooms are found through the public PeerJS broker; phones then talk directly (WebRTC).
    ===================================================================== */
-const NET_VER = 1, ROOM_PREFIX = 'crypt-ascendant-room-', MAX_PLAYERS = 3, CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', REVIVE_TIME = 3;
+const NET_VER = 2, ROOM_PREFIX = 'crypt-ascendant-room-', MAX_PLAYERS = 3, CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', REVIVE_TIME = 3;
 NET.zv = new Map();
 const SYNC = POOLS.filter(p => p !== partPool); // particles are re-created on clients from burst events
 function netSend(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} }
@@ -4452,7 +4494,7 @@ requestAnimationFrame(frame);
   if (m) { try { history.replaceState(null, '', location.pathname); } catch (e) {} openCoop(); $('joinCode').value = m[1].toUpperCase(); coopJoin(m[1]); }
 }
 // Debug hook for automated testing / tuning from the console
-window.__game = { PL, NET, coopStart, newRunPl, sanitizeLo, shareXp, usePl, useLocal, hurtPlayer, cur: () => P, hero: () => hero, applyTier, G, P, startRun, castUlt, gainXp, spawnElite, spawnBoss, spawnEnemy, descend, endRun, CAM, Snd, Music, dropGear, makeGear, Save, enemies: () => enemies };
+window.__game = { flailPool, chainPool, PL, NET, coopStart, newRunPl, sanitizeLo, shareXp, usePl, useLocal, hurtPlayer, cur: () => P, hero: () => hero, applyTier, G, P, startRun, castUlt, gainXp, spawnElite, spawnBoss, spawnEnemy, descend, endRun, CAM, Snd, Music, dropGear, makeGear, Save, enemies: () => enemies };
 </script>
 </body>
 </html>
